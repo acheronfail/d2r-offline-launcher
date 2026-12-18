@@ -89,7 +89,6 @@ type gamepadNavigation struct {
 	targets []gamepadTarget
 	launch  *widget.Button
 	ring    *canvas.Rectangle
-	layer   fyne.CanvasObject
 }
 
 func (n *gamepadNavigation) available(index int) bool {
@@ -109,11 +108,7 @@ func (n *gamepadNavigation) focus(index int) {
 	}
 	object := n.targets[index].object
 	n.window.Canvas().Focus(object.(fyne.Focusable))
-	position := fyne.CurrentApp().Driver().AbsolutePositionForObject(object)
-	origin := fyne.CurrentApp().Driver().AbsolutePositionForObject(n.layer)
-	size := object.Size()
-	n.ring.Move(fyne.NewPos(position.X-origin.X-2, position.Y-origin.Y-2))
-	n.ring.Resize(fyne.NewSize(size.Width+4, size.Height+4))
+	positionFocusRing(n.window, n.ring, object)
 	n.ring.Show()
 	n.ring.Refresh()
 }
@@ -232,9 +227,9 @@ func waitForGamepad(done <-chan struct{}, duration time.Duration) bool {
 	}
 }
 
-func startGamepad(window fyne.Window, app fyne.App, targets []gamepadTarget, launch *widget.Button, ring *canvas.Rectangle, layer fyne.CanvasObject) {
+func startGamepad(window fyne.Window, app fyne.App, targets []gamepadTarget, launch *widget.Button, ring *canvas.Rectangle) {
 	var active atomic.Bool
-	navigation := gamepadNavigation{window: window, targets: targets, launch: launch, ring: ring, layer: layer}
+	navigation := gamepadNavigation{window: window, targets: targets, launch: launch, ring: ring}
 	app.Lifecycle().SetOnEnteredForeground(func() { active.Store(true) })
 	app.Lifecycle().SetOnExitedForeground(func() {
 		active.Store(false)

@@ -2,11 +2,13 @@
 
 Single-file Linux/Proton GUI for playing Battle.net Diablo II: Resurrected offline with its cached license cookie.
 
-## Steam Deck
+## Steam Deck and Steam Machine
 
 1. Put `release/D2R-Offline-Launcher-Linux` somewhere permanent and mark it executable in Desktop Mode. The launcher runs from that location; it does not copy itself.
 2. Open it, check the detected D2R folder and Battle.net Proton prefix, then tap **Launch Offline**. Paths and Steam launch settings are saved automatically.
 3. Point the existing D2R Steam shortcut at that executable as a native Linux app and clear its old launch options. Keep the separate Battle.net shortcut for online play and updates.
+
+In Gaming Mode the launcher scales to the game's resolution at startup. Reopen it after changing the resolution. Setting `FYNE_SCALE` overrides automatic sizing.
 
 There is no install or uninstall step. The launcher prepares its embedded support library under `~/.local/share/d2r-offline-launcher` when launching. Existing version 4 installation settings migrate automatically. License notices are available under **Help → Licenses**.
 

@@ -169,6 +169,7 @@ func statusDetails() (string, string, string) {
 func inGamescope() bool {
 	return strings.Contains(strings.ToLower(os.Getenv("XDG_CURRENT_DESKTOP")), "gamescope")
 }
+
 func newWindow(a fyne.App) fyne.Window {
 	a.Settings().SetTheme(theme.DarkTheme())
 	w := a.NewWindow("D2R Offline Launcher")
@@ -234,7 +235,7 @@ func newWindow(a fyne.App) fyne.Window {
 	gameVersion.Importance = widget.HighImportance
 	metadataRow := func(label string, value *widget.Label) fyne.CanvasObject {
 		return container.NewBorder(nil, nil,
-			container.NewGridWrap(fyne.NewSize(125, 28), caption(label)), nil, value)
+			container.NewGridWrap(fyne.NewSize(125, value.MinSize().Height), caption(label)), nil, value)
 	}
 	metadataSection := func(title string, rows ...fyne.CanvasObject) fyne.CanvasObject {
 		heading := widget.NewLabelWithStyle(title, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
@@ -382,7 +383,7 @@ func newWindow(a fyne.App) fyne.Window {
 		return container.NewVBox(caption(label), container.NewBorder(nil, nil, nil, button, entry))
 	}
 	form := container.NewVBox(
-		container.NewBorder(nil, nil, nil, state, title), widget.NewSeparator(),
+		container.NewBorder(nil, nil, nil, container.NewCenter(state), title), widget.NewSeparator(),
 		pathField("GAME FOLDER", game, browse),
 		pathField("PROTON PREFIX", prefix, browsePrefix),
 		container.NewGridWithColumns(2, launchButton, exitButton),
@@ -392,10 +393,9 @@ func newWindow(a fyne.App) fyne.Window {
 	focusRing.StrokeWidth = 3
 	focusRing.CornerRadius = 8
 	focusRing.Hide()
-	ringLayer := container.NewWithoutLayout(focusRing)
-	w.SetContent(container.NewStack(
+	w.SetContent(container.New(launcherLayout{window: w},
 		container.NewPadded(container.NewBorder(form, nil, nil, nil, status)),
-		ringLayer,
+		focusRing,
 	))
 	refreshStatus()
 	if err := recoverOnStartup(); err != nil {
@@ -408,7 +408,7 @@ func newWindow(a fyne.App) fyne.Window {
 		{browsePrefix, nil},
 		{launchButton, nil},
 		{exitButton, nil},
-	}, launchButton, focusRing, ringLayer)
+	}, launchButton, focusRing)
 	return w
 }
 func main() {
@@ -448,9 +448,11 @@ func main() {
 		}
 		return
 	}
-	if inGamescope() && os.Getenv("FYNE_SCALE") == "" {
-		os.Setenv("FYNE_SCALE", "0.6")
-	}
 	a := app.NewWithID("org.acheronfail.d2r-offline-launcher")
-	newWindow(a).ShowAndRun()
+	w := newWindow(a)
+	// Fyne initializes GLFW in NewWindow and reads the scale on first show.
+	if w.FullScreen() && os.Getenv("FYNE_SCALE") == "" {
+		scaleGamescopeWindow()
+	}
+	w.ShowAndRun()
 }

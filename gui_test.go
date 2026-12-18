@@ -10,6 +10,7 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 )
@@ -75,6 +76,76 @@ func findStatusPanel(object fyne.CanvasObject) *canvas.Rectangle {
 		}
 	}
 	return nil
+}
+
+func findStatusScroll(object fyne.CanvasObject) *container.Scroll {
+	if scroll, ok := object.(*container.Scroll); ok {
+		return scroll
+	}
+	if box, ok := object.(*fyne.Container); ok {
+		for _, child := range box.Objects {
+			if scroll := findStatusScroll(child); scroll != nil {
+				return scroll
+			}
+		}
+	}
+	return nil
+}
+
+func TestGamescopeLayout(t *testing.T) {
+	t.Setenv("XDG_CURRENT_DESKTOP", "gamescope")
+	t.Setenv("HOME", t.TempDir())
+	allowFixtureBuild(t)
+	game, prefix := fixtureSession(t)
+	if err := saveSettings(game, prefix); err != nil {
+		t.Fatal(err)
+	}
+	a := test.NewApp()
+	defer a.Quit()
+	w := newWindow(a)
+	w.Show()
+	defer w.Close()
+	if !w.FullScreen() {
+		t.Fatal("Gamescope window is not fullscreen")
+	}
+	launch := findButton(w.Content(), "Launch Offline")
+	scroll := findStatusScroll(w.Content())
+	if launch == nil || scroll == nil {
+		t.Fatal("Missing launcher controls or status panel")
+	}
+	root := w.Content().(*fyne.Container)
+	form := root.Objects[0]
+	ring := root.Objects[1].(*canvas.Rectangle)
+	nav := gamepadNavigation{window: w, ring: ring, launch: launch, targets: []gamepadTarget{{launch, nil}}}
+	nav.focusDefault()
+	position := a.Driver().AbsolutePositionForObject
+	for _, screen := range []struct {
+		width, height int
+		scale         float64
+	}{
+		{1280, 800, 1.6},
+		{1920, 1080, 2.2},
+		{3840, 2160, 4.3},
+		{2560, 1080, 2.2},
+		{1280, 720, 1.4},
+		{1024, 768, 1.3},
+	} {
+		scale := gamescopeScale(screen.width, screen.height)
+		if scale != screen.scale {
+			t.Errorf("%dx%d: scale %g, want %g", screen.width, screen.height, scale, screen.scale)
+		}
+		// The headless canvas doesn't render the native menu.
+		w.Resize(fyne.NewSize(float32(screen.width)/float32(scale), float32(screen.height)/float32(scale)-28))
+		if form.Size().Width > 832 || form.Position().X != (root.Size().Width-form.Size().Width)/2 {
+			t.Errorf("%dx%d: form is too wide or off center", screen.width, screen.height)
+		}
+		if min, size := scroll.Content.MinSize(), scroll.Size(); min.Width > size.Width || min.Height > size.Height {
+			t.Errorf("%dx%d: status needs %v, only %v available", screen.width, screen.height, min, size)
+		}
+		if !ring.Visible() || position(ring) != position(launch).SubtractXY(2, 2) || ring.Size() != launch.Size().AddWidthHeight(4, 4) {
+			t.Errorf("%dx%d: focus ring lost the launch button", screen.width, screen.height)
+		}
+	}
 }
 
 type interceptWindow struct {
